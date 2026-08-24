@@ -1,0 +1,888 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dunia Puzzle Sanrio 3D - Game Edukasi Anak</title>
+    <!-- CSS & Libraries -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Quicksand:wght@500;600;700&display=swap" rel="stylesheet">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        sanrioPink: '#FF9ECD',
+                        sanrioLightPink: '#FFF0F5',
+                        sanrioPurple: '#C490E4',
+                        sanrioBlue: '#87CEEB',
+                        sanrioYellow: '#FFE484',
+                        sanrioCream: '#FFFDF0',
+                        sanrioMint: '#A8E6CF',
+                        sanrioDark: '#4A3E3D'
+                    },
+                    fontFamily: {
+                        fredoka: ['Fredoka', 'sans-serif'],
+                        quicksand: ['Quicksand', 'sans-serif']
+                    },
+                    boxShadow: {
+                        cute: '0 8px 0px 0px rgba(255, 158, 205, 0.4), 0 12px 20px rgba(0,0,0,0.08)',
+                        cutePurple: '0 8px 0px 0px rgba(196, 144, 228, 0.4), 0 12px 20px rgba(0,0,0,0.08)',
+                        cuteYellow: '0 8px 0px 0px rgba(255, 228, 132, 0.6), 0 12px 20px rgba(0,0,0,0.08)',
+                        cuteBlue: '0 8px 0px 0px rgba(135, 206, 235, 0.5), 0 12px 20px rgba(0,0,0,0.08)'
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body {
+            font-family: 'Fredoka', sans-serif;
+            background-color: #FFF0F5;
+            user-select: none;
+            overflow-x: hidden;
+        }
+
+        #webgl-canvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            z-index: 0;
+            pointer-events: none;
+        }
+
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.88);
+            backdrop-filter: blur(12px);
+            border: 4px solid #FFF;
+        }
+
+        .puzzle-tile {
+            transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.2s ease;
+            cursor: pointer;
+        }
+        
+        .puzzle-tile:hover {
+            transform: scale(1.03) translateY(-2px);
+        }
+
+        .puzzle-tile:active {
+            transform: scale(0.96);
+        }
+
+        @keyframes floatCute {
+            0%, 100% { transform: translateY(0px) rotate(0deg); }
+            50% { transform: translateY(-10px) rotate(2deg); }
+        }
+
+        .animate-float {
+            animation: floatCute 4s ease-in-out infinite;
+        }
+
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #FFF0F5;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #FF9ECD;
+            border-radius: 10px;
+        }
+    </style>
+</head>
+<body class="text-sanrioDark min-h-screen relative overflow-y-auto">
+
+    <!-- 3D Canvas Background -->
+    <canvas id="webgl-canvas"></canvas>
+
+    <!-- Main Container -->
+    <div class="relative z-10 flex flex-col min-h-screen max-w-7xl mx-auto px-4 py-3">
+
+        <!-- Top Header Navigation -->
+        <header class="flex flex-wrap items-center justify-between gap-3 bg-white/90 backdrop-blur-md rounded-3xl p-4 shadow-lg border-4 border-pink-200 mb-4">
+            <div class="flex items-center gap-3">
+                <div class="w-12 h-12 bg-pink-400 text-white rounded-2xl flex items-center justify-center text-2xl shadow-md transform -rotate-6">
+                    🎀
+                </div>
+                <div>
+                    <h1 class="text-2xl md:text-3xl font-bold bg-gradient-to-r from-pink-500 via-purple-500 to-sky-400 bg-clip-text text-transparent">
+                        Dunia Puzzle Sanrio 3D
+                    </h1>
+                    <p class="text-xs md:text-sm font-quicksand font-bold text-pink-400">Game Edukasi & Asah Otak Anak Ceria ✨</p>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2">
+                <!-- Audio Controls -->
+                <button id="btn-sound-toggle" onclick="toggleAudio()" class="w-11 h-11 bg-yellow-100 hover:bg-yellow-200 text-yellow-700 rounded-2xl flex items-center justify-center shadow-cuteYellow transition font-bold" title="Efek Suara">
+                    <i id="icon-sound" class="fas fa-volume-up text-lg"></i>
+                </button>
+                <button id="btn-voice-toggle" onclick="toggleVoice()" class="w-11 h-11 bg-pink-100 hover:bg-pink-200 text-pink-700 rounded-2xl flex items-center justify-center shadow-cute transition font-bold" title="Suara Narasi">
+                    <i id="icon-voice" class="fas fa-comment-dots text-lg"></i>
+                </button>
+
+                <!-- Navigation Switcher -->
+                <button onclick="switchView('student-view')" class="px-4 py-2 bg-pink-500 hover:bg-pink-600 text-white rounded-2xl font-bold shadow-cute transition flex items-center gap-2">
+                    <i class="fas fa-gamepad"></i>
+                    <span>Mode Siswa</span>
+                </button>
+
+                <button onclick="switchView('teacher-view')" class="px-4 py-2 bg-purple-500 hover:bg-purple-600 text-white rounded-2xl font-bold shadow-cutePurple transition flex items-center gap-2">
+                    <i class="fas fa-chalkboard-teacher"></i>
+                    <span>Dashboard Guru</span>
+                </button>
+            </div>
+        </header>
+
+        <!-- VIEW 1: STUDENT GAME VIEW -->
+        <div id="student-view" class="view-section flex-1 flex flex-col">
+            
+            <!-- Login/Registration Card -->
+            <div id="student-login-modal" class="glass-panel rounded-3xl p-6 md:p-8 max-w-lg mx-auto w-full shadow-2xl my-auto text-center border-4 border-pink-300">
+                <div class="w-24 h-24 mx-auto mb-4 bg-gradient-to-tr from-pink-300 to-yellow-200 rounded-full flex items-center justify-center text-5xl shadow-inner animate-float">
+                    🐱
+                </div>
+                <h2 class="text-2xl font-bold text-pink-600 mb-2">Selamat Datang, Teman Kecil!</h2>
+                <p class="font-quicksand text-gray-600 text-sm mb-6 font-semibold">Tulis namamu dan pilih karakter favoritmu yuk untuk mulai bermain!</p>
+
+                <div class="mb-5 text-left">
+                    <label class="block text-xs font-bold text-gray-500 mb-1 ml-1 uppercase">Nama Siswa / Panggilan:</label>
+                    <input type="text" id="input-student-name" placeholder="Misal: Halo Kitty / Budi" class="w-full px-4 py-3 rounded-2xl border-2 border-pink-300 focus:border-pink-500 focus:outline-none text-lg font-bold text-pink-700 bg-pink-50/50">
+                </div>
+
+                <div class="mb-6">
+                    <label class="block text-xs font-bold text-gray-500 mb-2 text-left ml-1 uppercase">Pilih Karakter Favoritmu:</label>
+                    <div class="grid grid-cols-5 gap-2" id="avatar-selector-container"></div>
+                </div>
+
+                <button onclick="startStudentSession()" class="w-full py-4 bg-gradient-to-r from-pink-400 to-pink-500 hover:from-pink-500 hover:to-pink-600 text-white font-bold text-xl rounded-2xl shadow-cute transition transform hover:scale-[1.02]">
+                    Mulai Bermain! ✨
+                </button>
+            </div>
+
+            <!-- Main Interactive Game Area -->
+            <div id="game-container" class="hidden flex-1 flex flex-col">
+                
+                <!-- Info Bar -->
+                <div class="glass-panel rounded-3xl p-4 mb-4 flex flex-wrap items-center justify-between gap-4 border-2 border-pink-200 shadow-sm">
+                    <div class="flex items-center gap-3">
+                        <div id="active-student-avatar" class="w-12 h-12 rounded-2xl bg-pink-200 flex items-center justify-center text-2xl shadow-inner">
+                            🐱
+                        </div>
+                        <div>
+                            <span class="text-xs font-bold text-gray-400 block uppercase">Pemain</span>
+                            <span id="active-student-name" class="font-bold text-lg text-pink-600">Siswa Cerdas</span>
+                        </div>
+                    </div>
+
+                    <div class="flex items-center gap-2">
+                        <button onclick="setDifficulty('easy')" id="diff-easy" class="diff-btn px-4 py-2 rounded-xl text-sm font-bold border-2 border-green-300 bg-green-100 text-green-700 shadow-sm transition">
+                            Mudah (2x2)
+                        </button>
+                        <button onclick="setDifficulty('medium')" id="diff-medium" class="diff-btn px-4 py-2 rounded-xl text-sm font-bold border-2 border-pink-300 bg-pink-500 text-white shadow-sm transition">
+                            Sedang (3x3)
+                        </button>
+                        <button onclick="setDifficulty('hard')" id="diff-hard" class="diff-btn px-4 py-2 rounded-xl text-sm font-bold border-2 border-purple-300 bg-purple-100 text-purple-700 shadow-sm transition">
+                            Ahli (4x4)
+                        </button>
+                    </div>
+
+                    <div class="flex items-center gap-4 bg-yellow-50 px-4 py-2 rounded-2xl border border-yellow-200">
+                        <div class="flex items-center gap-1 text-yellow-500 font-bold text-lg">
+                            <i class="fas fa-star text-yellow-400"></i>
+                            <span id="student-stars">0</span>
+                        </div>
+                        <div class="text-xs font-bold text-gray-400 border-l border-yellow-200 pl-3">
+                            Waktu: <span id="game-timer" class="text-pink-600 font-extrabold text-sm">00:00</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Game Play Area -->
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 flex-1 items-start">
+                    
+                    <!-- Left Control Panel -->
+                    <div class="lg:col-span-4 glass-panel rounded-3xl p-5 border-4 border-pink-200 shadow-lg flex flex-col gap-4">
+                        <div class="flex items-center justify-between border-b pb-3 border-pink-100">
+                            <span class="text-xs font-bold text-pink-500 bg-pink-100 px-3 py-1 rounded-full uppercase">Misi Puzzle</span>
+                            <button onclick="readQuestionAudio()" class="text-pink-600 hover:text-pink-700 font-bold text-sm flex items-center gap-1 bg-pink-50 px-3 py-1.5 rounded-xl border border-pink-200">
+                                <i class="fas fa-volume-up"></i> Putar Suara
+                            </button>
+                        </div>
+
+                        <div class="text-center py-2">
+                            <div id="character-badge" class="inline-block px-4 py-1.5 bg-gradient-to-r from-pink-400 to-purple-400 text-white text-sm font-bold rounded-full mb-2 shadow-sm">
+                                Karakter Sanrio
+                            </div>
+                            <h3 id="puzzle-title" class="text-xl font-bold text-gray-800 mb-1">Cinnamoroll Sang Awan Manis</h3>
+                            <p id="puzzle-instruction" class="text-sm font-quicksand font-semibold text-gray-600 bg-white p-3 rounded-2xl border border-pink-100 shadow-inner">
+                                "Susunlah potongan puzzle di sebelah kanan agar gambar karakter menjadi utuh kembali!"
+                            </p>
+                        </div>
+
+                        <div class="bg-pink-50 p-3 rounded-2xl border border-pink-200 text-center">
+                            <span class="text-xs font-bold text-gray-400 block mb-2">Contoh Gambar Utuh:</span>
+                            <div class="relative w-40 h-40 mx-auto rounded-xl overflow-hidden shadow-md border-2 border-white">
+                                <img id="reference-image" src="" alt="Sanrio Preview" class="w-full h-full object-cover">
+                            </div>
+                        </div>
+
+                        <div class="flex gap-2 pt-2">
+                            <button onclick="shufflePuzzle()" class="flex-1 py-3 bg-yellow-400 hover:bg-yellow-500 text-yellow-950 rounded-2xl font-bold shadow-cuteYellow transition flex items-center justify-center gap-2">
+                                <i class="fas fa-random"></i> Acak Ulang
+                            </button>
+                            <button onclick="changeCharacterPuzzle()" class="flex-1 py-3 bg-sky-400 hover:bg-sky-500 text-white rounded-2xl font-bold shadow-cuteBlue transition flex items-center justify-center gap-2">
+                                <i class="fas fa-sync-alt"></i> Ganti Sanrio
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Right Puzzle Board -->
+                    <div class="lg:col-span-8 glass-panel rounded-3xl p-6 border-4 border-pink-200 shadow-xl flex flex-col items-center justify-center min-h-[450px]">
+                        <div id="puzzle-board" class="relative bg-white/70 p-3 rounded-2xl shadow-inner border-4 border-pink-200 grid gap-1.5 transition-all duration-300"></div>
+                        <p class="mt-4 text-xs font-bold text-pink-400 flex items-center gap-2 font-quicksand">
+                            <i class="fas fa-mouse-pointer text-pink-500"></i> Klik atau sentuh kotak puzzle di sebelah slot kosong untuk menggesernya!
+                        </p>
+                    </div>
+                </div>
+
+            </div>
+
+        </div>
+
+        <!-- VIEW 2: TEACHER DASHBOARD VIEW -->
+        <div id="teacher-view" class="view-section hidden flex-1 flex flex-col gap-6">
+            
+            <div class="glass-panel rounded-3xl p-6 border-4 border-purple-200 shadow-lg">
+                <div class="flex flex-wrap items-center justify-between gap-4 mb-6">
+                    <div>
+                        <span class="px-3 py-1 bg-purple-100 text-purple-700 rounded-full text-xs font-bold uppercase tracking-wider">Portal Pengajar & Orang Tua</span>
+                        <h2 class="text-2xl md:text-3xl font-bold text-purple-800 mt-1">Dashboard Nilai & Pencapaian Siswa</h2>
+                        <p class="text-sm font-quicksand text-gray-600 font-semibold">Pantau perkembangan logika, kecerdasan visual, dan waktu penyelesaian anak.</p>
+                    </div>
+
+                    <div class="flex items-center gap-2">
+                        <button onclick="exportDataCSV()" class="px-4 py-2.5 bg-emerald-500 hover:bg-emerald-600 text-white font-bold rounded-2xl shadow-md transition flex items-center gap-2 text-sm">
+                            <i class="fas fa-file-excel"></i> Unduh Laporan (CSV)
+                        </button>
+                        <button onclick="resetTeacherData()" class="px-4 py-2.5 bg-rose-100 hover:bg-rose-200 text-rose-700 font-bold rounded-2xl transition flex items-center gap-2 text-sm border border-rose-200">
+                            <i class="fas fa-trash-alt"></i> Reset Data
+                        </button>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                    <div class="bg-gradient-to-br from-pink-100 to-pink-50 p-4 rounded-2xl border-2 border-pink-200">
+                        <div class="text-pink-500 text-xs font-bold uppercase">Total Sesi Bermain</div>
+                        <div id="stat-total-games" class="text-3xl font-extrabold text-pink-700 mt-1">0</div>
+                    </div>
+                    <div class="bg-gradient-to-br from-purple-100 to-purple-50 p-4 rounded-2xl border-2 border-purple-200">
+                        <div class="text-purple-500 text-xs font-bold uppercase">Rata-rata Waktu</div>
+                        <div id="stat-avg-time" class="text-3xl font-extrabold text-purple-700 mt-1">0s</div>
+                    </div>
+                    <div class="bg-gradient-to-br from-yellow-100 to-yellow-50 p-4 rounded-2xl border-2 border-yellow-200">
+                        <div class="text-yellow-600 text-xs font-bold uppercase">Total Bintang</div>
+                        <div id="stat-total-stars" class="text-3xl font-extrabold text-yellow-600 mt-1">0 ⭐</div>
+                    </div>
+                    <div class="bg-gradient-to-br from-sky-100 to-sky-50 p-4 rounded-2xl border-2 border-sky-200">
+                        <div class="text-sky-600 text-xs font-bold uppercase">Tingkat Keberhasilan</div>
+                        <div id="stat-accuracy" class="text-3xl font-extrabold text-sky-700 mt-1">100%</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Table of Student Progress -->
+            <div class="glass-panel rounded-3xl p-6 border-4 border-purple-200 shadow-lg">
+                <h3 class="text-lg font-bold text-purple-900 mb-4 flex items-center gap-2">
+                    <i class="fas fa-list-ol text-purple-500"></i> Rekam Data Nilai & Waktu Siswa
+                </h3>
+
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="bg-purple-100/70 text-purple-900 text-xs uppercase font-bold border-b-2 border-purple-200">
+                                <th class="p-3.5 rounded-l-xl">No</th>
+                                <th class="p-3.5">Nama Siswa</th>
+                                <th class="p-3.5">Karakter Puzzle</th>
+                                <th class="p-3.5">Tingkat Kesulitan</th>
+                                <th class="p-3.5">Durasi</th>
+                                <th class="p-3.5">Bintang</th>
+                                <th class="p-3.5 rounded-r-xl">Waktu Selesai</th>
+                            </tr>
+                        </thead>
+                        <tbody id="teacher-table-body" class="text-sm font-quicksand font-bold text-gray-700 divide-y divide-purple-100"></tbody>
+                    </table>
+                </div>
+                <div id="table-empty-msg" class="text-center py-8 text-gray-400 font-quicksand font-semibold">
+                    Belum ada data permainan siswa. Mulai bermain di Mode Siswa untuk mencatat nilai! 🎀
+                </div>
+            </div>
+
+        </div>
+
+    </div>
+
+    <!-- Victory Modal -->
+    <div id="modal-victory" class="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+        <div class="glass-panel rounded-3xl p-6 md:p-8 max-w-md w-full text-center border-4 border-yellow-300 shadow-2xl">
+            <div class="text-6xl mb-2 animate-bounce">🏆</div>
+            <h2 class="text-3xl font-extrabold text-pink-600 mb-1">Hebat Sekali!</h2>
+            <p class="text-sm font-quicksand font-bold text-gray-600 mb-4">Kamu berhasil menyelesaikan puzzlenya!</p>
+
+            <div class="flex justify-center gap-2 text-4xl text-yellow-400 mb-6">
+                <i class="fas fa-star animate-pulse"></i>
+                <i class="fas fa-star animate-pulse delay-100"></i>
+                <i class="fas fa-star animate-pulse delay-200"></i>
+            </div>
+
+            <div class="bg-yellow-50 border border-yellow-200 rounded-2xl p-4 mb-6">
+                <div class="text-xs font-bold text-gray-400 uppercase">Waktu Tempuh</div>
+                <div id="victory-time-display" class="text-2xl font-black text-pink-600">00:45</div>
+            </div>
+
+            <div class="flex gap-3">
+                <button onclick="closeVictoryModal(); shufflePuzzle();" class="flex-1 py-3 bg-pink-500 hover:bg-pink-600 text-white font-bold rounded-2xl shadow-cute transition">
+                    Main Lagi 🔄
+                </button>
+                <button onclick="closeVictoryModal(); changeCharacterPuzzle();" class="flex-1 py-3 bg-purple-500 hover:bg-purple-600 text-white font-bold rounded-2xl shadow-cutePurple transition">
+                    Karakter Lain 🎀
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- JavaScript Game Mechanics -->
+    <script>
+        const SANRIO_CHARACTERS = [
+            {
+                id: 'cinnamoroll',
+                name: 'Cinnamoroll',
+                avatar: '☁️',
+                audioHint: 'Halo! Aku Cinnamoroll. Yuk bantu aku menyusun puzzle gambar anak awan manis ini!',
+                svg: `<svg viewBox="0 0 400 400" xmlns="http://www.w3.org/2000/svg"><rect width="400" height="400" fill="#E3F2FD"/><circle cx="200" cy="200" r="140" fill="#FFF" stroke="#B3E5FC" stroke-width="8"/><path d="M 60 210 Q 10 200 70 140 Q 120 160 140 190 Z" fill="#FFF" stroke="#B3E5FC" stroke-width="6"/><path d="M 340 210 Q 390 200 330 140 Q 280 160 260 190 Z" fill="#FFF" stroke="#B3E5FC" stroke-width="6"/><ellipse cx="160" cy="195" rx="10" ry="16" fill="#29B6F6"/><ellipse cx="240" cy="195" rx="10" ry="16" fill="#29B6F6"/><ellipse cx="135" cy="215" rx="16" ry="10" fill="#FF80AB" opacity="0.6"/><ellipse cx="265" cy="215" rx="16" ry="10" fill="#FF80AB" opacity="0.6"/><path d="M 190 215 Q 200 225 210 215" fill="none" stroke="#29B6F6" stroke-width="5" stroke-linecap="round"/><text x="200" y="320" font-family="Fredoka" font-size="28" font-weight="bold" fill="#0288D1" text-anchor="middle">Cinnamoroll ☁️</text></svg>`
+            },
+            {
+                id: 'hellokitty',
+                name: 'Hello Kitty',
+                avatar: '🎀',
+                audioHint: 'Halo teman! Ini Hello Kitty. Ayo susun pitaku dan wajah imutku!',
+                svg: `<svg viewBox="0 0 400 400" xmlns="http://www.w3.org/2000/svg"><rect width="400" height="400" fill="#FFEBEE"/><ellipse cx="200" cy="210" rx="130" ry="100" fill="#FFF" stroke="#FF4081" stroke-width="8"/><polygon points="100,140 130,90 160,130" fill="#FFF" stroke="#FF4081" stroke-width="7"/><polygon points="300,140 270,90 240,130" fill="#FFF" stroke="#FF4081" stroke-width="7"/><path d="M 260 110 Q 290 90 300 120 Q 280 140 260 110 Z" fill="#FF1744"/><path d="M 260 110 Q 230 90 220 120 Q 240 140 260 110 Z" fill="#FF1744"/><circle cx="260" cy="110" r="16" fill="#FF5252"/><ellipse cx="145" cy="205" rx="9" ry="14" fill="#37474F"/><ellipse cx="255" cy="205" rx="9" ry="14" fill="#37474F"/><ellipse cx="200" cy="220" rx="12" ry="8" fill="#FFC107"/><line x1="90" y1="195" x2="130" y2="200" stroke="#37474F" stroke-width="5" stroke-linecap="round"/><line x1="85" y1="215" x2="128" y2="215" stroke="#37474F" stroke-width="5" stroke-linecap="round"/><line x1="270" y1="200" x2="310" y2="195" stroke="#37474F" stroke-width="5" stroke-linecap="round"/><line x1="272" y1="215" x2="315" y2="215" stroke="#37474F" stroke-width="5" stroke-linecap="round"/><text x="200" y="340" font-family="Fredoka" font-size="28" font-weight="bold" fill="#D81B60" text-anchor="middle">Hello Kitty 🎀</text></svg>`
+            },
+            {
+                id: 'mymelody',
+                name: 'My Melody',
+                avatar: '🐰',
+                audioHint: 'Aku My Melody! Kelinci yang suka memakai tudung pink manis!',
+                svg: `<svg viewBox="0 0 400 400" xmlns="http://www.w3.org/2000/svg"><rect width="400" height="400" fill="#FCE4EC"/><path d="M 130 180 C 100 40 170 30 180 150" fill="#FF80AB" stroke="#F50057" stroke-width="7"/><path d="M 270 180 C 300 40 230 30 220 150" fill="#FF80AB" stroke="#F50057" stroke-width="7"/><circle cx="200" cy="200" r="115" fill="#FF80AB" stroke="#F50057" stroke-width="7"/><ellipse cx="200" cy="215" rx="80" ry="65" fill="#FFF"/><ellipse cx="165" cy="210" rx="7" ry="12" fill="#37474F"/><ellipse cx="235" cy="210" rx="7" ry="12" fill="#37474F"/><ellipse cx="200" cy="225" rx="10" ry="7" fill="#FFD54F"/><circle cx="150" cy="140" r="18" fill="#FFF"/><circle cx="150" cy="140" r="7" fill="#FFCA28"/><text x="200" y="340" font-family="Fredoka" font-size="28" font-weight="bold" fill="#C2185B" text-anchor="middle">My Melody 🌸</text></svg>`
+            },
+            {
+                id: 'pompompurin',
+                name: 'Pompompurin',
+                avatar: '🍮',
+                audioHint: 'Woof! Aku Pompompurin si anjing golden yang suka makan puding berniat bermain denganku!',
+                svg: `<svg viewBox="0 0 400 400" xmlns="http://www.w3.org/2000/svg"><rect width="400" height="400" fill="#FFFDE7"/><ellipse cx="200" cy="210" rx="130" ry="100" fill="#FFE082" stroke="#FFA000" stroke-width="8"/><ellipse cx="80" cy="220" rx="25" ry="50" fill="#FFE082" stroke="#FFA000" stroke-width="6" transform="rotate(20 80 220)"/><ellipse cx="320" cy="220" rx="25" ry="50" fill="#FFE082" stroke="#FFA000" stroke-width="6" transform="rotate(-20 320 220)"/><ellipse cx="200" cy="115" rx="45" ry="18" fill="#6D4C41"/><rect x="195" y="93" width="10" height="12" rx="4" fill="#6D4C41"/><ellipse cx="150" cy="210" rx="8" ry="12" fill="#4E342E"/><ellipse cx="250" cy="210" rx="8" ry="12" fill="#4E342E"/><ellipse cx="200" cy="225" rx="9" ry="7" fill="#4E342E"/><path d="M 190 235 Q 200 245 210 235" fill="none" stroke="#4E342E" stroke-width="4" stroke-linecap="round"/><text x="200" y="340" font-family="Fredoka" font-size="28" font-weight="bold" fill="#FF8F00" text-anchor="middle">Pompompurin 🍮</text></svg>`
+            },
+            {
+                id: 'kuromi',
+                name: 'Kuromi',
+                avatar: '😈',
+                audioHint: 'Hihihi! Aku Kuromi yang jahil tapi manis! Yuk selesaikan puzzlenya!',
+                svg: `<svg viewBox="0 0 400 400" xmlns="http://www.w3.org/2000/svg"><rect width="400" height="400" fill="#F3E5F5"/><polygon points="110,180 60,60 160,130" fill="#424242" stroke="#212121" stroke-width="6"/><polygon points="290,180 340,60 240,130" fill="#424242" stroke="#212121" stroke-width="6"/><circle cx="60" cy="60" r="12" fill="#FF4081"/><circle cx="340" cy="60" r="12" fill="#FF4081"/><ellipse cx="200" cy="210" rx="120" ry="95" fill="#424242"/><ellipse cx="200" cy="225" rx="80" ry="65" fill="#FFF"/><circle cx="200" cy="140" r="14" fill="#FF4081"/><ellipse cx="160" cy="215" rx="9" ry="15" fill="#212121"/><path d="M 235 220 Q 245 205 255 220" fill="none" stroke="#212121" stroke-width="5" stroke-linecap="round"/><ellipse cx="200" cy="230" rx="6" ry="4" fill="#FF4081"/><text x="200" y="340" font-family="Fredoka" font-size="28" font-weight="bold" fill="#7B1FA2" text-anchor="middle">Kuromi 😈</text></svg>`
+            }
+        ];
+
+        let state = {
+            studentName: '',
+            studentAvatar: '🐱',
+            currentDiff: 'medium',
+            gridSize: 3,
+            currentCharacterIndex: 0,
+            puzzleTiles: [],
+            emptyIndex: 8,
+            stars: 0,
+            timerSeconds: 0,
+            timerInterval: null,
+            audioEnabled: true,
+            voiceEnabled: true,
+            records: []
+        };
+
+        const AudioEngine = {
+            ctx: null,
+            init() {
+                if (!this.ctx) this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+            },
+            playPop() {
+                if (!state.audioEnabled) return;
+                this.init();
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(400, this.ctx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(800, this.ctx.currentTime + 0.1);
+                gain.gain.setValueAtTime(0.3, this.ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + 0.1);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start();
+                osc.stop(this.ctx.currentTime + 0.1);
+            },
+            playWinFanfare() {
+                if (!state.audioEnabled) return;
+                this.init();
+                const notes = [523.25, 659.25, 783.99, 1046.50];
+                notes.forEach((freq, idx) => {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.frequency.setValueAtTime(freq, this.ctx.currentTime + idx * 0.12);
+                    gain.gain.setValueAtTime(0.3, this.ctx.currentTime + idx * 0.12);
+                    gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + idx * 0.12 + 0.3);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(this.ctx.currentTime + idx * 0.12);
+                    osc.stop(this.ctx.currentTime + idx * 0.12 + 0.3);
+                });
+            }
+        };
+
+        function speakText(text) {
+            if (!state.voiceEnabled || !('speechSynthesis' in window)) return;
+            window.speechSynthesis.cancel();
+            const utterance = new SpeechSynthesisUtterance(text);
+            utterance.lang = 'id-ID';
+            utterance.rate = 0.95;
+            utterance.pitch = 1.2;
+            window.speechSynthesis.speak(utterance);
+        }
+
+        function initThreeJSBackground() {
+            const canvas = document.getElementById('webgl-canvas');
+            const scene = new THREE.Scene();
+            scene.background = new THREE.Color(0xfff0f5);
+
+            const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
+            camera.position.z = 15;
+
+            const renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, alpha: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.8);
+            scene.add(ambientLight);
+
+            const dirLight = new THREE.DirectionalLight(0xffb6c1, 0.8);
+            dirLight.position.set(5, 10, 7);
+            scene.add(dirLight);
+
+            const shapesGroup = new THREE.Group();
+            scene.add(shapesGroup);
+
+            const materials = [
+                new THREE.MeshStandardMaterial({ color: 0xffb7c5, roughness: 0.3 }),
+                new THREE.MeshStandardMaterial({ color: 0xb3e5fc, roughness: 0.3 }),
+                new THREE.MeshStandardMaterial({ color: 0xffecb3, roughness: 0.3 }),
+                new THREE.MeshStandardMaterial({ color: 0xe1bee7, roughness: 0.3 })
+            ];
+
+            const geometries = [
+                new THREE.SphereGeometry(0.8, 16, 16),
+                new THREE.TorusGeometry(0.7, 0.25, 16, 32),
+                new THREE.DodecahedronGeometry(0.7)
+            ];
+
+            const floatingItems = [];
+
+            for (let i = 0; i < 25; i++) {
+                const geom = geometries[Math.floor(Math.random() * geometries.length)];
+                const mat = materials[Math.floor(Math.random() * materials.length)];
+                const mesh = new THREE.Mesh(geom, mat);
+
+                mesh.position.x = (Math.random() - 0.5) * 30;
+                mesh.position.y = (Math.random() - 0.5) * 30;
+                mesh.position.z = (Math.random() - 0.5) * 15;
+
+                shapesGroup.add(mesh);
+                floatingItems.push({
+                    mesh,
+                    rotSpeedX: (Math.random() - 0.5) * 0.015,
+                    rotSpeedY: (Math.random() - 0.5) * 0.015,
+                    initialY: mesh.position.y
+                });
+            }
+
+            let clock = new THREE.Clock();
+            function animate() {
+                requestAnimationFrame(animate);
+                const elapsedTime = clock.getElapsedTime();
+
+                floatingItems.forEach(item => {
+                    item.mesh.rotation.x += item.rotSpeedX;
+                    item.mesh.rotation.y += item.rotSpeedY;
+                    item.mesh.position.y = item.initialY + Math.sin(elapsedTime * 2 + item.mesh.position.x) * 0.5;
+                });
+
+                renderer.render(scene, camera);
+            }
+            animate();
+
+            window.addEventListener('resize', () => {
+                camera.aspect = window.innerWidth / window.innerHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(window.innerWidth, window.innerHeight);
+            });
+        }
+
+        window.onload = function() {
+            initThreeJSBackground();
+            setupAvatarSelector();
+            loadTeacherRecords();
+
+            const urlParams = new URLSearchParams(window.location.search);
+            if (urlParams.get('mode') === 'teacher') {
+                switchView('teacher-view');
+            } else {
+                switchView('student-view');
+            }
+        };
+
+        function switchView(viewId) {
+            AudioEngine.playPop();
+            document.querySelectorAll('.view-section').forEach(el => el.classList.add('hidden'));
+            document.getElementById(viewId).classList.remove('hidden');
+
+            if (viewId === 'teacher-view') {
+                renderTeacherDashboard();
+                speakText("Selamat datang di Dashboard Guru.");
+            }
+        }
+
+        function setupAvatarSelector() {
+            const container = document.getElementById('avatar-selector-container');
+            const avatars = ['🐱', '🐰', '☁️', '🍮', '😈'];
+            container.innerHTML = avatars.map((av, idx) => `
+                <button type="button" onclick="selectAvatar('${av}', this)" class="avatar-opt p-2 rounded-2xl bg-white border-2 border-pink-200 text-2xl hover:bg-pink-100 transition shadow-sm ${idx === 0 ? 'ring-4 ring-pink-400 border-transparent' : ''}">
+                    ${av}
+                </button>
+            `).join('');
+        }
+
+        function selectAvatar(av, btn) {
+            AudioEngine.playPop();
+            state.studentAvatar = av;
+            document.querySelectorAll('.avatar-opt').forEach(b => b.classList.remove('ring-4', 'ring-pink-400', 'border-transparent'));
+            btn.classList.add('ring-4', 'ring-pink-400', 'border-transparent');
+        }
+
+        function startStudentSession() {
+            const nameInput = document.getElementById('input-student-name').value.trim();
+            if (!nameInput) {
+                speakText("Tolong tuliskan namamu terlebih dahulu ya!");
+                return;
+            }
+
+            state.studentName = nameInput;
+            document.getElementById('active-student-name').textContent = state.studentName;
+            document.getElementById('active-student-avatar').textContent = state.studentAvatar;
+
+            document.getElementById('student-login-modal').classList.add('hidden');
+            document.getElementById('game-container').classList.remove('hidden');
+
+            loadCharacterPuzzle(0);
+            speakText(`Halo ${state.studentName}! Selamat datang di Dunia Puzzle Sanrio!`);
+        }
+
+        function setDifficulty(diff) {
+            AudioEngine.playPop();
+            state.currentDiff = diff;
+            state.gridSize = diff === 'easy' ? 2 : diff === 'medium' ? 3 : 4;
+
+            document.querySelectorAll('.diff-btn').forEach(btn => {
+                btn.classList.remove('bg-pink-500', 'text-white');
+                btn.classList.add('bg-pink-100', 'text-pink-700');
+            });
+            const activeBtn = document.getElementById(`diff-${diff}`);
+            activeBtn.classList.remove('bg-pink-100', 'text-pink-700');
+            activeBtn.classList.add('bg-pink-500', 'text-white');
+
+            shufflePuzzle();
+        }
+
+        function loadCharacterPuzzle(index) {
+            state.currentCharacterIndex = index;
+            const char = SANRIO_CHARACTERS[index];
+
+            document.getElementById('character-badge').textContent = char.name;
+            document.getElementById('puzzle-title').textContent = `Puzzle ${char.name}`;
+            document.getElementById('puzzle-instruction').textContent = `"${char.audioHint}"`;
+
+            const svgDataUrl = 'data:image/svg+xml;utf8,' + encodeURIComponent(char.svg);
+            document.getElementById('reference-image').src = svgDataUrl;
+
+            shufflePuzzle();
+            readQuestionAudio();
+        }
+
+        function changeCharacterPuzzle() {
+            AudioEngine.playPop();
+            const nextIdx = (state.currentCharacterIndex + 1) % SANRIO_CHARACTERS.length;
+            loadCharacterPuzzle(nextIdx);
+        }
+
+        function shufflePuzzle() {
+            const size = state.gridSize;
+            const total = size * size;
+            let tiles = Array.from({ length: total }, (_, i) => i);
+            state.emptyIndex = total - 1;
+
+            for (let i = 0; i < size * size * 20; i++) {
+                const neighbors = getValidNeighbors(state.emptyIndex, size);
+                const randomNeighbor = neighbors[Math.floor(Math.random() * neighbors.length)];
+                tiles[state.emptyIndex] = tiles[randomNeighbor];
+                tiles[randomNeighbor] = total - 1;
+                state.emptyIndex = randomNeighbor;
+            }
+
+            state.puzzleTiles = tiles;
+            startTimer();
+            renderPuzzleBoard();
+        }
+
+        function getValidNeighbors(index, size) {
+            const neighbors = [];
+            const row = Math.floor(index / size);
+            const col = index % size;
+
+            if (row > 0) neighbors.push(index - size);
+            if (row < size - 1) neighbors.push(index + size);
+            if (col > 0) neighbors.push(index - 1);
+            if (col < size - 1) neighbors.push(index + 1);
+
+            return neighbors;
+        }
+
+        function renderPuzzleBoard() {
+            const board = document.getElementById('puzzle-board');
+            const size = state.gridSize;
+            const char = SANRIO_CHARACTERS[state.currentCharacterIndex];
+            const svgUrl = 'data:image/svg+xml;utf8,' + encodeURIComponent(char.svg);
+
+            const boardWidth = Math.min(window.innerWidth - 60, 420);
+            board.style.width = `${boardWidth}px`;
+            board.style.height = `${boardWidth}px`;
+            board.style.gridTemplateColumns = `repeat(${size}, 1fr)`;
+            board.style.gridTemplateRows = `repeat(${size}, 1fr)`;
+
+            board.innerHTML = '';
+            const total = size * size;
+
+            state.puzzleTiles.forEach((tileValue, currentIndex) => {
+                const tileEl = document.createElement('div');
+                tileEl.className = 'puzzle-tile rounded-xl overflow-hidden relative shadow-sm border border-pink-200 bg-pink-100/50';
+
+                if (tileValue === total - 1) {
+                    tileEl.classList.add('bg-pink-100/30', 'border-dashed', 'border-pink-300', 'shadow-inner');
+                    tileEl.innerHTML = `<div class="w-full h-full flex items-center justify-center text-pink-300 text-2xl font-bold">✨</div>`;
+                } else {
+                    const correctRow = Math.floor(tileValue / size);
+                    const correctCol = tileValue % size;
+
+                    const bgX = (correctCol / (size - 1)) * 100;
+                    const bgY = (correctRow / (size - 1)) * 100;
+
+                    tileEl.style.backgroundImage = `url('${svgUrl}')`;
+                    tileEl.style.backgroundSize = `${size * 100}% ${size * 100}%`;
+                    tileEl.style.backgroundPosition = `${bgX}% ${bgY}%`;
+
+                    tileEl.onclick = () => onTileClick(currentIndex);
+                }
+
+                board.appendChild(tileEl);
+            });
+        }
+
+        function onTileClick(index) {
+            const neighbors = getValidNeighbors(state.emptyIndex, state.gridSize);
+            if (neighbors.includes(index)) {
+                AudioEngine.playPop();
+                const total = state.gridSize * state.gridSize;
+                state.puzzleTiles[state.emptyIndex] = state.puzzleTiles[index];
+                state.puzzleTiles[index] = total - 1;
+                state.emptyIndex = index;
+
+                renderPuzzleBoard();
+                checkVictory();
+            }
+        }
+
+        function checkVictory() {
+            const isSolved = state.puzzleTiles.every((val, idx) => val === idx);
+
+            if (isSolved) {
+                stopTimer();
+                AudioEngine.playWinFanfare();
+                if (typeof confetti === 'function') confetti({ particleCount: 120, spread: 80, origin: { y: 0.6 } });
+
+                state.stars += 3;
+                document.getElementById('student-stars').textContent = state.stars;
+
+                saveStudentRecord();
+
+                document.getElementById('victory-time-display').textContent = formatTime(state.timerSeconds);
+                document.getElementById('modal-victory').classList.remove('hidden');
+
+                speakText(`Luar biasa ${state.studentName}! Kamu berhasil menyelesaikan puzzle ${SANRIO_CHARACTERS[state.currentCharacterIndex].name}!`);
+            }
+        }
+
+        function startTimer() {
+            stopTimer();
+            state.timerSeconds = 0;
+            document.getElementById('game-timer').textContent = "00:00";
+            state.timerInterval = setInterval(() => {
+                state.timerSeconds++;
+                document.getElementById('game-timer').textContent = formatTime(state.timerSeconds);
+            }, 1000);
+        }
+
+        function stopTimer() {
+            if (state.timerInterval) clearInterval(state.timerInterval);
+        }
+
+        function formatTime(secs) {
+            const m = Math.floor(secs / 60).toString().padStart(2, '0');
+            const s = (secs % 60).toString().padStart(2, '0');
+            return `${m}:${s}`;
+        }
+
+        function readQuestionAudio() {
+            speakText(SANRIO_CHARACTERS[state.currentCharacterIndex].audioHint);
+        }
+
+        function closeVictoryModal() {
+            document.getElementById('modal-victory').classList.add('hidden');
+        }
+
+        function toggleAudio() {
+            state.audioEnabled = !state.audioEnabled;
+            const btn = document.getElementById('btn-sound-toggle');
+            const icon = document.getElementById('icon-sound');
+            btn.className = state.audioEnabled ? 'w-11 h-11 bg-yellow-100 hover:bg-yellow-200 text-yellow-700 rounded-2xl flex items-center justify-center shadow-cuteYellow transition font-bold' : 'w-11 h-11 bg-gray-200 text-gray-500 rounded-2xl flex items-center justify-center transition font-bold';
+            icon.className = state.audioEnabled ? 'fas fa-volume-up text-lg' : 'fas fa-volume-mute text-lg';
+        }
+
+        function toggleVoice() {
+            state.voiceEnabled = !state.voiceEnabled;
+            const btn = document.getElementById('btn-voice-toggle');
+            const icon = document.getElementById('icon-voice');
+            btn.className = state.voiceEnabled ? 'w-11 h-11 bg-pink-100 hover:bg-pink-200 text-pink-700 rounded-2xl flex items-center justify-center shadow-cute transition font-bold' : 'w-11 h-11 bg-gray-200 text-gray-500 rounded-2xl flex items-center justify-center transition font-bold';
+            icon.className = state.voiceEnabled ? 'fas fa-comment-dots text-lg' : 'fas fa-comment-slash text-lg';
+        }
+
+        function saveStudentRecord() {
+            const char = SANRIO_CHARACTERS[state.currentCharacterIndex];
+            const diffLabel = state.currentDiff === 'easy' ? 'Mudah (2x2)' : state.currentDiff === 'medium' ? 'Sedang (3x3)' : 'Ahli (4x4)';
+
+            const record = {
+                id: Date.now(),
+                studentName: state.studentName || 'Siswa Cerdas',
+                character: char.name,
+                difficulty: diffLabel,
+                durationSeconds: state.timerSeconds,
+                durationFormatted: formatTime(state.timerSeconds),
+                stars: 3,
+                timestamp: new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })
+            };
+
+            state.records.unshift(record);
+            localStorage.setItem('sanrio_puzzle_teacher_records', JSON.stringify(state.records));
+        }
+
+        function loadTeacherRecords() {
+            const saved = localStorage.getItem('sanrio_puzzle_teacher_records');
+            if (saved) {
+                try { state.records = JSON.parse(saved); } catch (e) { state.records = []; }
+            } else {
+                state.records = [
+                    { id: 1, studentName: 'Aisyah Cute', character: 'Hello Kitty', difficulty: 'Mudah (2x2)', durationSeconds: 24, durationFormatted: '00:24', stars: 3, timestamp: '09:15' },
+                    { id: 2, studentName: 'Budi Pintar', character: 'Cinnamoroll', difficulty: 'Sedang (3x3)', durationSeconds: 48, durationFormatted: '00:48', stars: 3, timestamp: '09:30' }
+                ];
+            }
+        }
+
+        function renderTeacherDashboard() {
+            const tbody = document.getElementById('teacher-table-body');
+            const emptyMsg = document.getElementById('table-empty-msg');
+            tbody.innerHTML = '';
+
+            if (state.records.length === 0) {
+                emptyMsg.classList.remove('hidden');
+            } else {
+                emptyMsg.classList.add('hidden');
+                state.records.forEach((rec, index) => {
+                    const tr = document.createElement('tr');
+                    tr.className = 'hover:bg-purple-50/60 transition';
+                    tr.innerHTML = `
+                        <td class="p-3.5">${index + 1}</td>
+                        <td class="p-3.5 font-bold text-purple-900 flex items-center gap-2">
+                            <span class="w-7 h-7 bg-pink-200 text-pink-700 rounded-full flex items-center justify-center text-xs">🐱</span>
+                            ${rec.studentName}
+                        </td>
+                        <td class="p-3.5">${rec.character}</td>
+                        <td class="p-3.5"><span class="px-2.5 py-1 bg-purple-100 text-purple-700 text-xs font-bold rounded-lg">${rec.difficulty}</span></td>
+                        <td class="p-3.5 text-pink-600 font-extrabold">${rec.durationFormatted}</td>
+                        <td class="p-3.5 text-yellow-500">⭐ ${rec.stars}</td>
+                        <td class="p-3.5 text-gray-400 text-xs">${rec.timestamp}</td>
+                    `;
+                    tbody.appendChild(tr);
+                });
+            }
+
+            const totalGames = state.records.length;
+            const totalStars = state.records.reduce((sum, r) => sum + r.stars, 0);
+            const avgTimeSecs = totalGames > 0 ? Math.round(state.records.reduce((sum, r) => sum + r.durationSeconds, 0) / totalGames) : 0;
+
+            document.getElementById('stat-total-games').textContent = totalGames;
+            document.getElementById('stat-avg-time').textContent = `${avgTimeSecs}s`;
+            document.getElementById('stat-total-stars').textContent = `${totalStars} ⭐`;
+            document.getElementById('stat-accuracy').textContent = totalGames > 0 ? '100%' : '0%';
+        }
+
+        function resetTeacherData() {
+            state.records = [];
+            localStorage.removeItem('sanrio_puzzle_teacher_records');
+            renderTeacherDashboard();
+            speakText("Data nilai siswa telah dibersihkan.");
+        }
+
+        function exportDataCSV() {
+            if (state.records.length === 0) {
+                speakText("Belum ada data untuk diunduh.");
+                return;
+            }
+
+            let csv = "No,Nama Siswa,Karakter,Tingkat Kesulitan,Waktu (detik),Bintang,Waktu Selesai\n";
+            state.records.forEach((r, idx) => {
+                csv += `${idx + 1},"${r.studentName}","${r.character}","${r.difficulty}",${r.durationSeconds},${r.stars},"${r.timestamp}"\n`;
+            });
+
+            const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement("a");
+            link.setAttribute("href", url);
+            link.setAttribute("download", `Laporan_Nilai_Sanrio_Puzzle_${new Date().toISOString().slice(0,10)}.csv`);
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+
+            speakText("Laporan nilai berhasil diunduh!");
+        }
+    </script>
+</body>
+</html>
